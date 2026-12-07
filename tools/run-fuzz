@@ -13,7 +13,7 @@
 # 13k+ generated entries under it make `R CMD build` walk every one of them
 # on every run -- over half an hour, versus under a second without them --
 # and .Rbuildignore does not help, because the walk happens before it
-# applies. fuzz/corpus holds only the 22 tracked seeds and is passed as a
+# applies. fuzz/corpus holds only the tracked seeds and is passed as a
 # read-only second directory. Override the writable one with ZUX_FUZZ_CORPUS.
 set -eu
 # Apple's Command Line Tools clang ships no libFuzzer runtime, so prefer a

@@ -2,10 +2,11 @@
 # strict warnings, fuzzing, mutation testing and the downstream C API contract.
 # See .agents/roadmap.md stage 7.
 #
-# paths-ignore skips the whole workflow for prose-only changes: every job here
-# compiles C or greps tests/, so nothing they can observe lives in a .md file,
-# a pkgdown article or .agents/. GitHub applies it only when every changed
-# file matches, so a commit touching both a vignette and src/ still runs.
+# A documentation-only pull request skips every job here, through r-actions'
+# changes.yml (#86), which also reads the ci:docs, ci:minimal and
+# skip-ci:hardening labels. Every job compiles C, reads R/ or greps tests/,
+# so none of them can observe a prose change. Not skip-r-only: conformance
+# and the downstream check run R code, and no-network greps tests/.
 #
 # YAML anchors would express the repetition once; GitHub Actions does not
 # support them.
@@ -13,23 +14,32 @@ on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'vignettes/**'
-      - '_pkgdown.yml'
-      - '.agents/**'
-      - 'docs/**'
   schedule:
     # Long fuzz run, nightly. XML parsers are security-sensitive and the
     # per-push budget is deliberately small.
     - cron: "46 4 * * 5"  # weekly, Fridays
+  workflow_dispatch:
 
 name: hardening.yaml
 
 permissions: read-all
 
 jobs:
+  changes:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:hardening'))
+    uses: pedrobtz/r-actions/.github/workflows/changes.yml@v1
+    with:
+      name: hardening
+
   lint:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: strict warnings
     steps:
@@ -45,6 +55,8 @@ jobs:
   # spelled differently on each; not Windows, whose UCRT stream accessor R's
   # check does not report.
   no-stdio:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -65,6 +77,8 @@ jobs:
         run: ./tools/check-authors --canary
 
   sanitizers:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: ASan + UBSan + LSan
     steps:
@@ -75,6 +89,8 @@ jobs:
         run: CC=clang ASAN_OPTIONS=detect_leaks=1 ./tools/run-sanitizers
 
   mutation:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: guards are load-bearing
     steps:
@@ -83,6 +99,8 @@ jobs:
         run: CC=clang ./tools/run-mutation-check
 
   downstream:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: downstream C API
     steps:
@@ -92,6 +110,8 @@ jobs:
         run: ./tools/run-downstream-check
 
   conformance:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: W3C XML conformance
     steps:
@@ -112,6 +132,8 @@ jobs:
         run: ./tools/run-conformance
 
   no-network:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: tests perform no I/O of their own
     steps:
@@ -125,6 +147,8 @@ jobs:
           echo "no network calls in tests"
 
   fuzz:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
     name: fuzz
     steps:

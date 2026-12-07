@@ -45,7 +45,7 @@ the roadmap is authoritative for the road to 0.1.0; this is the summary.
 * Stage 6's table criteria went unverified from f3392b2, which retargeted the
   only fixture at the archive, until #36 added `tools/zuxmltable` beside it.
 * Stage 7's remaining items (cumulative fuzzing hours, MSan, clang-tidy,
-  three fuzz targets) are #54, now planned for v0.1.1. The grown fuzz corpus
+  three fuzz targets) are #54, deferred past v0.1.1 (#82). The grown fuzz corpus
   is cached between CI runs, so fuzzing time accumulates.
 * No win-builder run is needed: the `windows-latest`/R-devel row in
   `R-CMD-check.yaml` covers that flavor on every push.
@@ -234,19 +234,24 @@ One trap when running them by hand:
 * `hardening.yaml` holds the gates R CMD check cannot express, with no R in
   the way: strict warnings, no-stdio and author checks with their canaries,
   ASan + UBSan + LSan on the seam, mutation testing, the downstream check,
-  and libFuzzer, with a long fuzz run nightly.
+  and libFuzzer, with a long fuzz run on its weekly schedule.
 * `native-checks.yaml` calls r-actions' `vendor`, `sanitizers`, `valgrind`,
   `lto`, `gctorture`, `rchk` and `cran-special` workflows: the instrumented
   runs through R, and the only place the R-facing sources are instrumented.
-* `coverage.yaml` calls `coverage.yml`, pinned to a commit (`v1.18.0`);
+* `cran-release.yaml` calls `cran-release.yml`, pinned to a commit
+  (`v1.52.0`), on a push that changes `CRAN-SUBMISSION`: it tags the
+  submitted commit, writes the GitHub release and opens the `.9000` bump.
+  `CRAN-SUBMISSION` is committed, never git-ignored (#102).
+* `coverage.yaml` calls `coverage.yml`, pinned to a commit (`v1.46.1`);
   `pkgdown.yaml` builds the site, and on `develop` only proves the articles
   knit.
 
-**Deviation from the shared `ci.md` rules, as of 2026-11-11:** no workflow
-calls `changes.yml`. `hardening.yaml`, `native-checks.yaml` and
-`coverage.yaml` skip prose-only changes with `paths-ignore`, and
-`R-CMD-check.yaml` deliberately has none, because `--as-cran` checks the URLs
-in `README.md`, which ships in the tarball. #51 plans the CI rework.
+Since #86 (2026-12-07), `hardening.yaml` gates its jobs through r-actions'
+`changes.yml`, and every r-actions call in `native-checks.yaml` tests the
+`ci:docs`, `ci:minimal` and `skip-ci:native-checks` labels; the reusable
+workflows run the docs-only gate themselves. No workflow uses `paths-ignore`.
+There is no `assurance.yml` caller yet, so nothing enforces the gating.
+#51 plans the rest of the CI rework.
 
 ## Vendored native code
 

@@ -11,37 +11,26 @@
 # place they are instrumented. The downstream job no longer touches them: it
 # links libzuxml.a statically and never loads zuxml's shared object.
 #
-# paths-ignore skips the whole workflow for prose-only changes. GitHub applies
-# it only when every changed file matches, so a commit touching both a
-# vignette and src/ still runs.
-#
-# vignettes/articles, not vignettes: the articles directory is .Rbuildignore'd
-# and only pkgdown ever renders it, but vignettes/*.Rmd is built and EXECUTED
-# by R CMD check, which the sanitizers, valgrind and lto jobs all run. That is
-# not theoretical -- the UBSan finding that this file's first run produced
-# (a NULL passed to memcmp in name_eq) was reported while re-building
-# security.Rmd, whose fifteen chunks all call into the parser. Ignoring
-# vignettes/ here would have skipped every job that could see it.
-#
-# man/ is absent for the same reason: R CMD check executes the examples in it,
-# and valgrind is what runs them under instrumentation. R-CMD-check.yaml is
-# also left alone -- README.md ships in the tarball and --as-cran checks the
-# URLs in it, which is a real check on a prose-only change.
+# A documentation-only pull request skips every job: each reusable workflow
+# runs r-actions' changes gate itself (#86), and the label test on each call
+# below decides ci:docs, ci:minimal and skip-ci:native-checks without a
+# runner (ci.md, Labels). That gate counts vignettes/*.Rmd and man/ as code,
+# as it must: R CMD check builds and EXECUTES them, which the sanitizers,
+# valgrind and lto jobs all run. The UBSan finding this file's first run
+# produced (a NULL passed to memcmp in name_eq) was reported while
+# re-building security.Rmd, whose fifteen chunks all call into the parser.
 #
 # YAML anchors would express this once; GitHub Actions does not support them.
 on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
   schedule:
-    - cron: "51 4 * * 1"
+    # Daily while the next release changes src/, so gctorture's scheduled
+    # step-20 run sees it; weekly ("51 4 * * 1") again after the release.
+    # r-actions skips a scheduled run on a commit already checked green.
+    - cron: "17 3 * * *"
   workflow_dispatch:
   pull_request:
-    paths-ignore:
-      - '**.md'
-      - 'vignettes/articles/**'
-      - '_pkgdown.yml'
-      - '.agents/**'
-      - 'docs/**'
 
 name: native-checks
 
@@ -62,6 +51,13 @@ jobs:
   # file list alone, and a guard that fires on a correct update is one people
   # learn to ignore.
   vendor:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/vendor.yml@v1
     with:
       vendor-dir: src/vendor/expat
@@ -83,6 +79,13 @@ jobs:
   # ordinary runner has not. The default check path runs with
   # --no-build-vignettes, so knitr and rmarkdown are not on the critical path.
   sanitizers:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
     with:
       asan: true
@@ -98,6 +101,13 @@ jobs:
   # for an interior pointer into a live allocation is not a leak. So the kinds
   # shown are the kinds that count.
   valgrind:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
       valgrind-opts: >-
@@ -111,6 +121,13 @@ jobs:
       suppressions: "tools/valgrind.supp"
 
   lto:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
 
   # The default step of 20 is kept, unlike packages that have to raise it:
@@ -120,6 +137,13 @@ jobs:
   # roughly 1/step, and what a larger step gives up is the odds of a
   # collection landing while a given unprotected SEXP is live, not coverage.
   gctorture:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
 
   # Hard-failing rather than informational: a warning nobody opens is not how
@@ -135,6 +159,13 @@ jobs:
   # does not match on them; they are rchk hitting its abstraction limit on
   # R's own functions.
   rchk:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/rchk.yml@v1
     with:
       fail-on-findings: true
@@ -143,6 +174,13 @@ jobs:
   # above reproduces. Full runs only: `quick`, which skips all three, on
   # pull requests; full on every other event.
   cran-special:
+    # Labels are decided here, without a runner (ci.md, Labels).
+    if: >-
+      github.event_name != 'pull_request'
+      || contains(github.event.pull_request.labels.*.name, 'full-ci')
+      || !(contains(github.event.pull_request.labels.*.name, 'ci:docs')
+        || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
+        || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/cran-special.yml@v1
     with:
       profile: ${{ github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'full-ci') && 'quick' || 'full' }}
