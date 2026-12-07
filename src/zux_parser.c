@@ -498,6 +498,72 @@ on_skipped_entity(void *user, const XML_Char *name, int is_param) {
   zux_fail(p, ZUX_ERR_UNDEFINED_ENTITY, NULL);
 }
 
+/* Other names for the two single-byte encodings Expat knows, so that a
+ * declaration such as NONMEM's encoding="ASCII" parses (#84). Expat accepts
+ * only "US-ASCII" and "ISO-8859-1" (case-insensitively) and hands any other
+ * name here. These are IANA's registered aliases for each charset, plus
+ * "ASCII", which IANA does not register but libiconv and much software
+ * write. ISO_646.irv:1991 and ISO_8859-1:1987 are left out: XML's EncName
+ * has no colon, so no well-formed declaration can carry them. Expat calls
+ * this only for names it does not know itself. */
+static const char *const zux_ascii_aliases[] = {
+  "ASCII", "ANSI_X3.4-1968", "iso-ir-6", "ANSI_X3.4-1986", "ISO646-US", "us",
+  "IBM367", "cp367", "csASCII", NULL
+};
+static const char *const zux_latin1_aliases[] = {
+  "iso-ir-100", "ISO_8859-1", "latin1", "l1", "IBM819", "CP819",
+  "csISOLatin1", NULL
+};
+
+/* ASCII-only case folding, so the answer does not depend on the locale. */
+static int
+zux_name_ieq(const char *a, const char *b) {
+  for (; *a != '\0' && *b != '\0'; a++, b++) {
+    char x = *a, y = *b;
+    if (x >= 'A' && x <= 'Z')
+      x = (char)(x - 'A' + 'a');
+    if (y >= 'A' && y <= 'Z')
+      y = (char)(y - 'A' + 'a');
+    if (x != y)
+      return 0;
+  }
+  return *a == '\0' && *b == '\0';
+}
+
+static int
+zux_in_list(const char *name, const char *const *list) {
+  for (; *list != NULL; list++)
+    if (zux_name_ieq(name, *list))
+      return 1;
+  return 0;
+}
+
+/* A fixed single-byte map and no conversion callback, so nothing here runs
+ * per character. Bytes up to 0x7F map to themselves, as Expat requires of
+ * any encoding it accepts this way. For US-ASCII the rest are -1, which
+ * Expat treats as an invalid byte, as its own US-ASCII decoder does; for
+ * Latin-1 every byte is its own code point. Expat then classifies the
+ * characters by Unicode, as its UTF-8 decoder does (design section 10). */
+static int XMLCALL
+on_unknown_encoding(void *data, const XML_Char *name, XML_Encoding *info) {
+  int i, top;
+  (void)data;
+  if (name == NULL)
+    return XML_STATUS_ERROR;
+  if (zux_in_list(name, zux_ascii_aliases))
+    top = 0x7F;
+  else if (zux_in_list(name, zux_latin1_aliases))
+    top = 0xFF;
+  else
+    return XML_STATUS_ERROR;
+  for (i = 0; i < 256; i++)
+    info->map[i] = i <= top ? i : -1;
+  info->data = NULL;
+  info->convert = NULL;
+  info->release = NULL;
+  return XML_STATUS_OK;
+}
+
 zux_status
 zux_parser_new(zux_parser **out, const zux_options *opt, const zux_handlers *h,
                void *ctx) {
@@ -542,6 +608,7 @@ zux_parser_new(zux_parser **out, const zux_options *opt, const zux_handlers *h,
   XML_SetXmlDeclHandler(p->xp, on_xmldecl);
   XML_SetStartDoctypeDeclHandler(p->xp, on_doctype);
   XML_SetSkippedEntityHandler(p->xp, on_skipped_entity);
+  XML_SetUnknownEncodingHandler(p->xp, on_unknown_encoding, NULL);
   /* No XML_SetHashSalt: Expat already salts from the OS entropy backend
    * chosen in src/expat_config.h, which is the strongest source we have. */
 

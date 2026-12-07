@@ -164,3 +164,72 @@ test_that("U+00AA, U+00B5 and U+00BA stay legal outside names (#96)", {
   expect_identical(xml_serialize(again), xml_serialize(doc))
   expect_identical(xml_attr(xml_root(again), "a·"), "ª")
 })
+
+test_that("a declaration may name US-ASCII or ISO-8859-1 by an alias (#84)", {
+  # NONMEM writes encoding="ASCII", which Expat knew only as US-ASCII. The
+  # oracle is the canonical name: under every alias, each body must give
+  # what it gives, the same tree or the same error class. The aliases are
+  # IANA's registered ones for each charset, plus "ASCII", less the two with
+  # a colon (ISO_646.irv:1991, ISO_8859-1:1987), which XML's EncName cannot
+  # spell.
+  outcome <- function(enc, body) {
+    bytes <- c(charToRaw(sprintf('<?xml version="1.0" encoding="%s"?>', enc)),
+               body)
+    tryCatch(xml_serialize(xml_parse(bytes)),
+             zuxml_error = function(e) class(e)[[1]])
+  }
+  bodies <- list(
+    ascii = charToRaw("<r a='1'>x<!--c--><?p d?></r>"),
+    high_text = as.raw(c(charToRaw("<r>"), 0xe9, charToRaw("</r>"))),
+    high_name = as.raw(c(charToRaw("<r"), 0xe9, charToRaw("/>"))),
+    name_aa = as.raw(c(charToRaw("<r"), 0xaa, charToRaw("/>")))
+  )
+  aliases <- list(
+    "US-ASCII" = c("ASCII", "ascii", "ANSI_X3.4-1968", "iso-ir-6",
+                   "ANSI_X3.4-1986", "ISO646-US", "us",
+                   "IBM367", "cp367", "csASCII"),
+    "ISO-8859-1" = c("iso-ir-100", "ISO_8859-1",
+                     "latin1", "LATIN1", "l1", "IBM819", "CP819",
+                     "csISOLatin1")
+  )
+  for (canonical in names(aliases)) {
+    for (body in names(bodies)) {
+      want <- outcome(canonical, bodies[[body]])
+      for (alias in aliases[[canonical]]) {
+        expect_identical(outcome(alias, bodies[[body]]), want,
+                         info = paste(alias, body))
+      }
+    }
+  }
+  # The canonical outcomes themselves, so a change to both sides together
+  # still shows.
+  expect_identical(outcome("US-ASCII", bodies$high_text),
+                   "zuxml_parse_error")
+  expect_identical(outcome("ISO-8859-1", bodies$high_text), "<r>\u00e9</r>")
+})
+
+test_that("other unknown encoding names stay an encoding error (#84)", {
+  # Only the single-byte aliases are mapped. A near miss is not one, and
+  # neither is a UTF-8 spelling Expat does not know: the encoding argument
+  # overrides it.
+  for (enc in c("ASCII7", "latin-1", "UTF8", "x-unknown")) {
+    bytes <- charToRaw(sprintf('<?xml version="1.0" encoding="%s"?><r/>',
+                               enc))
+    expect_error(xml_parse(bytes), class = "zuxml_encoding_error", info = enc)
+  }
+  bytes <- charToRaw('<?xml version="1.0" encoding="UTF8"?><r>x</r>')
+  expect_identical(xml_text(xml_root(xml_parse(bytes, encoding = "UTF-8"))),
+                   "x")
+})
+
+test_that("xml_read() reads a file declared as ASCII, as NONMEM writes (#84)", {
+  path <- tempfile(fileext = ".xml")
+  on.exit(unlink(path), add = TRUE)
+  writeBin(charToRaw(paste0(
+    '<?xml version="1.0" encoding="ASCII"?>\n',
+    '<nm:output xmlns:nm="http://namespaces.oreilly.com/xmlnut/nm">',
+    '<nm:theta>1.5</nm:theta></nm:output>'
+  )), path)
+  doc <- xml_read(path)
+  expect_identical(xml_text(xml_find(doc, "theta")), "1.5")
+})
