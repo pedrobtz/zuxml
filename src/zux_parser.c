@@ -196,11 +196,19 @@ static int
 zux_check_name(zux_parser *p, const char *s, size_t len) {
   if (zux_name_ok(s, len))
     return 1;
-  zux_fail(p, ZUX_ERR_INVALID_XML, XML_ErrorString(XML_ERROR_INVALID_TOKEN));
-  p->expat_code = (int)XML_ERROR_INVALID_TOKEN;
+  /* The code goes with the failure this call records. zux_fail() keeps an
+   * earlier error, and so must its Expat code (#109). */
+  if (p->status == ZUX_OK) {
+    zux_fail(p, ZUX_ERR_INVALID_XML,
+             XML_ErrorString(XML_ERROR_INVALID_TOKEN));
+    p->expat_code = (int)XML_ERROR_INVALID_TOKEN;
+  }
   return 0;
 }
 
+/* The prefix half cannot fail today: a prefix other than "xml" must be
+ * declared, and on_ns_start() refuses the declaration first. It stays as
+ * defence in depth, so the rule does not rest on handler order (#109). */
 static int
 zux_check_qname(zux_parser *p, const zux_name *nm) {
   return zux_check_name(p, nm->local.ptr, nm->local.len)
