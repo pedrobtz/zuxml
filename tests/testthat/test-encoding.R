@@ -208,6 +208,52 @@ test_that("a declaration may name US-ASCII or ISO-8859-1 by an alias (#84)", {
   expect_identical(outcome("ISO-8859-1", bodies$high_text), "<r>\u00e9</r>")
 })
 
+test_that("an alias in a UTF-16 document is refused as its name is (#104)", {
+  # Expat refuses a known single-byte name declared in a UTF-16 document.
+  # An alias went to the unknown-encoding handler instead, which accepted it,
+  # and Expat switched to a single-byte map right after the declaration: a
+  # UTF-16 declaration followed by ASCII bytes parsed as that ASCII. The
+  # oracle is the canonical name again, now in every 16-bit container, with
+  # the rest of the document in UTF-16 or smuggled in as single bytes.
+  utf16 <- function(s, be) {
+    iconv(s, "UTF-8", if (be) "UTF-16BE" else "UTF-16LE", toRaw = TRUE)[[1]]
+  }
+  outcome <- function(enc, be, bom, rest_utf16) {
+    decl <- sprintf('<?xml version="1.0" encoding="%s"?>', enc)
+    body <- "<r a='1'>hi!</r>"
+    bytes <- c(
+      if (bom) as.raw(if (be) c(0xfe, 0xff) else c(0xff, 0xfe)),
+      utf16(decl, be),
+      if (rest_utf16) utf16(body, be) else charToRaw(body)
+    )
+    tryCatch(xml_serialize(xml_parse(bytes)),
+             zuxml_error = function(e) class(e)[[1]])
+  }
+  aliases <- list("US-ASCII" = c("ASCII", "us", "cp367"),
+                  "ISO-8859-1" = c("latin1", "l1", "CP819"))
+  for (canonical in names(aliases)) {
+    for (be in c(FALSE, TRUE)) for (bom in c(TRUE, FALSE)) {
+      for (rest_utf16 in c(TRUE, FALSE)) {
+        want <- outcome(canonical, be, bom, rest_utf16)
+        expect_identical(want, "zuxml_encoding_error")
+        for (alias in aliases[[canonical]]) {
+          expect_identical(outcome(alias, be, bom, rest_utf16), want,
+                           info = paste(alias, be, bom, rest_utf16))
+        }
+      }
+    }
+  }
+  # The byte-order mark arriving one byte per feed: the parser has to have
+  # seen both bytes by the time Expat reads the declaration.
+  smuggled <- c(as.raw(c(0xff, 0xfe)),
+                utf16('<?xml version="1.0" encoding="latin1"?>', FALSE),
+                charToRaw("<r/>"))
+  expect_identical(zux_event_log(smuggled, chunk = 1L)$status,
+                   zux_event_log(smuggled)$status)
+  expect_identical(zux_event_log(smuggled)$status,
+                   "invalid or unsupported encoding")
+})
+
 test_that("other unknown encoding names stay an encoding error (#84)", {
   # Only the single-byte aliases are mapped. A near miss is not one, and
   # neither is a UTF-8 spelling Expat does not know: the encoding argument
