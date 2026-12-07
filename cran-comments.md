@@ -1,6 +1,8 @@
 ## Submission
 
-This is an update, zuxml 0.1.1. It fixes three bugs:
+This is an update, zuxml 0.1.1. It updates the bundled Expat XML parser from
+2.8.4 to 2.11.0, which fixes eleven CVEs, two of which affected zuxml's
+handling of malformed UTF-16. It also fixes three bugs:
 
 * Element and attribute names containing U+00AA, U+00B5 or U+00BA are now
   refused in every input encoding.
@@ -8,8 +10,9 @@ This is an update, zuxml 0.1.1. It fixes three bugs:
   aliases.
 * Failing to open a URL now raises a classed condition.
 
-`NEWS.md` has the details. The bundled Expat release (2.8.4) has not
-changed.
+`NEWS.md` has the details. Expat's copyright holders new in 2.11.0 are
+added to `inst/COPYRIGHTS`; its AUTHORS file, credited in `Authors@R`, is
+unchanged.
 
 ## Test environments
 

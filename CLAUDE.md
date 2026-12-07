@@ -255,13 +255,19 @@ There is no `assurance.yml` caller yet, so nothing enforces the gating.
 
 ## Vendored native code
 
-Expat (libexpat) 2.8.4, MIT, release tag `R_2_8_4`, imported 2026-09-08 from
-the release tarball, whose SHA-256 is in `src/vendor/PROVENANCE`. 2.8.4 is
-the floor because it is a security release; `PROVENANCE` says why. Only the
-parser library is imported, the files listed in `tools/expat-files.txt`.
-Build configuration is not vendored: it is the project-owned
-`src/expat_config.h` (see Feature policy). The one local patch is
-`tools/patches/0001-no-stdio-entropy-debug.patch`.
+Expat (libexpat) 2.11.0, MIT, release tag `R_2_11_0`, imported 2026-12-07
+from the release tarball, whose SHA-256 is in `src/vendor/PROVENANCE`. 2.11.0
+is the floor because it fixes CVEs that reach zuxml (#122); `PROVENANCE` says
+which. Only the parser library is imported, the files listed in
+`tools/expat-files.txt`. Build configuration is not vendored: it is the
+project-owned `src/expat_config.h` (see Feature policy). The one local patch
+is `tools/patches/0001-no-stdio-entropy-debug.patch`.
+
+* **A re-vendor touches more than the tree.** The compiled Expat sources are
+  listed in `src/Makevars` (`EXPAT_OBJECTS`) and again in `check-no-stdio`,
+  `run-sanitizers`, `run-mutation-check` and `run-fuzz`; 2.11.0 added
+  `xcs.c` to all five. When the W3C deviations improve, lower the baselines
+  in `tools/xmlconformance.R` so the gain cannot slip back.
 
 * **Expat's AUTHORS are in `Authors@R`** (`ctb`), and **every individual
   named in a vendored copyright line is in `inst/COPYRIGHTS`**, which the

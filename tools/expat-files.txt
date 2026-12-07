@@ -6,7 +6,7 @@ lib/xmltok.c
 lib/xmlrole.c
 lib/xmltok_impl.c
 lib/xmltok_ns.c
-lib/xcsinc.c
+lib/xcs.c
 lib/random_arc4random.c
 lib/random_arc4random_buf.c
 lib/random_dev_urandom.c
@@ -32,6 +32,9 @@ lib/latin1tab.h
 lib/nametab.h
 lib/utf8tab.h
 lib/siphash.h
+lib/xcs.h
+lib/hash_table.h
+lib/entities.h
 lib/winconfig.h
 lib/fallthrough.h
 lib/memory_sanitizer.h

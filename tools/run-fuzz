@@ -45,7 +45,7 @@ trap 'rm -rf "$OUT"' EXIT
 
 SRC="src/zux_parser.c src/zux_tree.c src/zux_write.c src/zux_expat_random.c \
      src/vendor/expat/xmlparse.c src/vendor/expat/xmltok.c \
-     src/vendor/expat/xmlrole.c"
+     src/vendor/expat/xmlrole.c src/vendor/expat/xcs.c"
 FLAGS="-std=c99 -g -O1 -fsanitize=fuzzer,address,undefined -fno-omit-frame-pointer"
 
 # fuzz_one TARGET SECONDS ARTIFACT_PREFIX CORPUS_DIR...

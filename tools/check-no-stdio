@@ -26,7 +26,7 @@ PATTERN='^_*(stdout|stderr|stdoutp|stderrp|printf|fprintf|vprintf|vfprintf|puts|
 # over the vendor tree: xmltok_impl.c and friends are #included rather than
 # compiled, and only one random_*.c is selected, by zux_expat_random.c.
 SOURCES="src/zux_expat_random.c src/vendor/expat/xmlparse.c
-  src/vendor/expat/xmltok.c src/vendor/expat/xmlrole.c
+  src/vendor/expat/xmltok.c src/vendor/expat/xmlrole.c src/vendor/expat/xcs.c
   src/zux_parser.c src/zux_tree.c src/zux_write.c"
 if [ "${1:-}" = "--canary" ]; then
   cat > "$OUT/canary.c" <<'EOF'

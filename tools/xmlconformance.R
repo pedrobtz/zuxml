@@ -248,10 +248,6 @@ explain <- function(rec, ns, version, ents) {
          # wider 1.1 name repertoire. Rejecting them would be the wrong answer
          # for the recommendation zuxml actually implements.
          "XML 1.1 (zuxml is XML 1.0)",
-  ifelse(rec %in% c("XML1.0-errata3e", "XML1.0-errata4e"),
-         # The 5th edition widened NameChar substantially. Expat implements
-         # the 4th edition classes.
-         "5th-edition name characters (zuxml is 4th edition)",
   ifelse(ns == "no",
          # The catalog marks these as not namespace-well-formed; zuxml is
          # namespace-aware, so refusing them is correct for this parser.
@@ -265,7 +261,7 @@ explain <- function(rec, ns, version, ents) {
          # rejected because the entity it references was declared there. One
          # cause, two directions.
          "external subset not retrieved (by design)",
-         NA_character_))))
+         NA_character_)))
 }
 
 # One deviation is a genuine, reviewed difference rather than a category:
@@ -358,8 +354,7 @@ bad <- 0L
 # -- so the pool is not-wf and invalid only.
 bad <- bad + run_gate("FALSE (package default)", d$result,
   c("not-wf", "invalid"), 591L, c(
-    "XML 1.1 (zuxml is XML 1.0)"                         = 34L,
-    "5th-edition name characters (zuxml is 4th edition)" = 10L,
+    "XML 1.1 (zuxml is XML 1.0)"                         = 33L,
     "NAMESPACE=\"no\" (zuxml is namespace-aware)"         =  2L,
     "external subset not retrieved (by design)"          =  0L,
     "known deviation"                                    =  1L))
@@ -370,8 +365,7 @@ bad <- bad + run_gate("FALSE (package default)", d$result,
 # never retrieved.
 bad <- bad + run_gate("TRUE (opt-in)", d$result_dt,
   c("not-wf", "invalid", "valid"), 730L, c(
-    "XML 1.1 (zuxml is XML 1.0)"                         = 45L,
-    "5th-edition name characters (zuxml is 4th edition)" = 10L,
+    "XML 1.1 (zuxml is XML 1.0)"                         = 38L,
     "NAMESPACE=\"no\" (zuxml is namespace-aware)"         =  2L,
     "external subset not retrieved (by design)"          = 34L,
     "known deviation"                                    =  1L))

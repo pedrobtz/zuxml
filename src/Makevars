@@ -13,7 +13,7 @@
 # stdio.h in every translation unit. Inert on non-Windows platforms.
 PKG_CPPFLAGS = -I. -I../inst/include -Ivendor/expat -D__USE_MINGW_ANSI_STDIO=1
 
-# xmltok_impl.c, xmltok_ns.c and xcsinc.c are #included by their parents and
+# xmltok_impl.c and xmltok_ns.c are #included by xmltok.c and
 # must never be compiled as separate units. One random_*.c is selected by
 # zux_expat_random.c rather than listed here.
 #
@@ -25,7 +25,8 @@ EXPAT_OBJECTS = \
 	zux_expat_random.o \
 	vendor/expat/xmlparse.o \
 	vendor/expat/xmltok.o \
-	vendor/expat/xmlrole.o
+	vendor/expat/xmlrole.o \
+	vendor/expat/xcs.o
 
 OBJECTS = \
 	init.o \

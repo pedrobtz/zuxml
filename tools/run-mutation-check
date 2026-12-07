@@ -11,7 +11,8 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 
 SRC="zux_parser.c zux_tree.c zux_write.c zux_expat_random.c"
-VEND="vendor/expat/xmlparse.c vendor/expat/xmltok.c vendor/expat/xmlrole.c"
+VEND="vendor/expat/xmlparse.c vendor/expat/xmltok.c vendor/expat/xmlrole.c \
+      vendor/expat/xcs.c"
 
 build() { # $1 = source dir, $2 = output
   # shellcheck disable=SC2086

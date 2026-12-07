@@ -2,14 +2,19 @@ Vendored dependency: Expat (libexpat)
 
   Upstream:      https://github.com/libexpat/libexpat
   Home page:     https://libexpat.github.io/
-  Release tag:   R_2_8_4
-  Version:       2.8.4
-  Tarball:       https://github.com/libexpat/libexpat/releases/download/R_2_8_4/expat-2.8.4.tar.gz
-  SHA-256:       b8ece2437692dad44d851c4532723390a5a330990007706be9c8d2b90d294f36
-  Imported:      2026-09-08
+  Release tag:   R_2_11_0
+  Version:       2.11.0
+  Tarball:       https://github.com/libexpat/libexpat/releases/download/R_2_11_0/expat-2.11.0.tar.gz
+  SHA-256:       b3e3fcbb629e4d357a9cc0af5b146b85959bcf1cefe87e529d2c0a9234be737f
+  Imported:      2026-12-07
   License:       MIT (see src/vendor/expat/COPYING)
   Local patches: applied in this order, from tools/patches/
                  0001-no-stdio-entropy-debug.patch
+
+0001 removes the only stdio reference XML_GE 0 leaves in the library, a
+debug-only fprintf(stderr, ...) in ENTROPY_DEBUG(). CRAN's incoming check
+flags the linked `stderr` symbol, and archived the first 0.1.0 submission
+for it (2026-09-25, #72).
 
 src/vendor/expat/ is the files listed in tools/expat-files.txt, copied from
 the release tarball under their basenames, with exactly the patches above
@@ -17,42 +22,8 @@ applied. tools/verify-vendor re-derives the tree from the pinned tarball and
 the patch series and fails on any other difference. Build configuration is
 NOT vendored: it lives in the project-owned src/expat_config.h.
 
-0001 removes the only stdio reference XML_GE 0 leaves in the library, a
-debug-only fprintf(stderr, ...) in ENTROPY_DEBUG(). CRAN's incoming check
-flags the linked `stderr` symbol, and archived the first 0.1.0 submission
-for it (2026-09-25, #72).
-
 Only the parser library is imported. xmlwf, the examples, the test suite,
 the fuzzers, CMake and autotools are all deliberately excluded.
-
-Why this version is the floor
------------------------------
-2.8.4 (2026-08-31) is a security release fixing four vulnerabilities:
-
-  CVE-2026-66046, CVE-2026-76641  quadratic runtime in attribute isCdata
-                                  lookups; remote denial of service from
-                                  moderately sized crafted XML (CWE-407),
-                                  upstream CVSS 3.1 score 7.5
-  CVE-2026-76957                  custom encoding callbacks were not
-                                  protected against parser re-entry
-  CVE-2026-76956                  inverted getentropy() return handling,
-                                  allowing hash flooding where getentropy
-                                  is the only high-quality entropy source
-
-The last of these lands directly on the entropy selection in
-src/expat_config.h, which is one reason that header prefers arc4random_buf
-and the getrandom syscall over getentropy.
-
-Known unfixed issues
---------------------
-Upstream publicly tracks unfixed non-public vulnerabilities at
-https://github.com/libexpat/libexpat/issues/1160 -- at import time seven were
-open, three with reserved CVE identifiers (CVE-2026-77214, CVE-2026-77215,
-CVE-2026-77216). This is normal for a widely fuzzed XML parser and is not a
-reason to prefer another one, but it is the reason zuxml does not treat Expat
-as a trusted component: XML_GE 0 and no XML_DTD remove whole vulnerability
-classes from the binary, and the project-owned limits in the event seam bound
-what a parser bug can cost. Re-vendor promptly when upstream releases.
 
 Hash verification is trust-on-first-use: the SHA-256 above was computed from
 the release asset at import time and is re-checked by tools/verify-vendor on
@@ -60,3 +31,52 @@ every run. It has not been cross-checked against an independently published
 digest. Upstream also ships a detached GPG signature (.asc) next to each
 release asset; verifying that against the maintainer's key would be strictly
 stronger and is worth adding.
+
+Why this version is the floor
+-----------------------------
+2.11.0 (2026-11-23) is the latest of four releases since 2.8.4, three of them
+security releases. Together they fix eleven CVEs in the parser library:
+
+  CVE-2026-93990   (2.8.5)  a UTF-16 high surrogate not followed by a low
+                            one reached the character-data handler
+  CVE-2026-102633  (2.9.0)  integer overflow in expat_realloc, 32-bit only
+  CVE-2026-77214   (2.9.0)  XML_ParseBuffer did not check `len` against the
+                            buffer
+  CVE-2026-113351  (2.10.0) denial of service through XML_ParserReset
+  CVE-2026-115506  (2.10.0) billion-laughs variants detected late
+  CVE-2026-117610  (2.10.0) segfault on an initial non-final empty parse
+                            call of a subparser
+  CVE-2026-118370  (2.10.0) signed overflow of attIndex/nPrefixes in
+                            storeAtts
+  CVE-2026-124317  (2.11.0) overread in the unknown-encoding decoder
+  CVE-2026-134703  (2.11.0) an isolated high surrogate at the end of UTF-16
+                            content reached the handlers
+  (CVE-2026-128241 in the same release is in xmlwf, which is not vendored.)
+
+zuxml was exposed to CVE-2026-93990 and CVE-2026-134703: a UTF-16 document
+with an unpaired surrogate parsed, and the text that reached R was not what
+the document held (#122, regression test in tests/testthat/test-encoding.R). It registers an unknown-encoding handler for
+the US-ASCII and ISO-8859-1 aliases (#84), so the CVE-2026-124317 code path
+is reachable, but only with single-byte maps, while the overread needs a
+multi-byte lead byte. The billion-laughs and entity fixes concern code that
+XML_GE 0 compiles out. The others are fixed whether reachable or not.
+
+2.11.0 also fixes the Latin-1 name table for U+00AA, U+00B5 and U+00BA
+(libexpat #1507), the bug zuxml worked around in 0.1.1 (#96), and moves
+UTF-8 and UTF-16 names from the XML 1.0 fourth-edition character classes to
+the fifth edition's.
+
+Upstream now recommends building with -fno-strict-aliasing (libexpat #1495).
+zuxml does not: CRAN does not allow a package to set optimisation flags in
+src/Makevars. See .agents/zuxml-design.md section 18.
+
+Known unfixed issues
+--------------------
+Upstream publicly tracks unfixed non-public vulnerabilities at
+https://github.com/libexpat/libexpat/issues/1160 -- at import time eleven
+were open, most not yet validated, and several fixes were in Git master
+without a release. This is normal for a widely fuzzed XML parser and is not a
+reason to prefer another one, but it is the reason zuxml does not treat Expat
+as a trusted component: XML_GE 0 and no XML_DTD remove whole vulnerability
+classes from the binary, and the project-owned limits in the event seam bound
+what a parser bug can cost. Re-vendor promptly when upstream releases.
