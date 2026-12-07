@@ -22,7 +22,7 @@ Copyright (c) 2001-2025 Expat maintainers
 
 Full text in src/vendor/expat/COPYING, which is installed as
 licenses/expat-COPYING; authors in src/vendor/expat/AUTHORS
-(<https://raw.githubusercontent.com/libexpat/libexpat/R_2_8_4/expat/AUTHORS>). An
+(<https://raw.githubusercontent.com/libexpat/libexpat/R_2_11_0/expat/AUTHORS>). An
 installed zuxml carries Expat compiled into its shared object and into
 lib${R_ARCH}/libzuxml.a (lib/libzuxml.a on most platforms), and carries Expat's public headers in include/. Upstream is https://github.com/libexpat/libexpat
 and the pinned release, its checksum and the import date are recorded in
@@ -52,13 +52,16 @@ more detailed list preserves the source-level copyright record:
   Atrem Borovik
   Hanno Böck
   Darren Carreras
+  Pu Cheng
   James Clark
   Clark Cooper
   Pascal Cuoq
   Owain Davies
+  Brooks Davis
   Snild Dolkow
   Fred L. Drake, Jr.
   Martin Ettl
+  Xisco Fauli
   Matthew Fernandez
   Gaurav
   Alfonso Gregory
@@ -69,9 +72,11 @@ more detailed list preserves the source-level copyright record:
   Jann Horn
   Haris Hussain
   Rhodri James
+  Afonso Januário
   Kartik Kenchi
   Boris Kolpackov
   Evgeny Kotkov
+  Junki Lee
   Don Lewis
   Zeyou Liu
   David Loffredo
@@ -87,8 +92,10 @@ more detailed list preserves the source-level copyright record:
   Rosen Penev
   Benjamin Peterson
   Sebastian Pipping
+  Braian Plaku
   Eric Rahm
   Cristian Rodríguez
+  Florian Schmaus
   Ed Schouten
   Thijs Schreijer
   Orgad Shaneh
@@ -96,11 +103,14 @@ more detailed list preserves the source-level copyright record:
   Steven Solie
   Greg Stein
   Viktor Szakats
+  Filippo Tedeschi
+  Stan Ulbrych
   Karl Waclawek
   Ben Wagner
   Jeffrey Walton
   Hans Wennborg
   Matthew Wozniczka
+  Shani Yosef
   Mariusz Zaborski
   Vadim Zeitlin
   Berkay Eren Ürün

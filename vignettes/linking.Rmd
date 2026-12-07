@@ -214,6 +214,14 @@ security fix or otherwise, your users get the fix only once your package is
 rebuilt and re-released against the new zuxml. R does not rebuild `LinkingTo`
 dependents on upgrade.
 
+**Deprecated functions warn.** zuxml 0.1.1 bundles Expat 2.11.0, whose
+`expat.h` marks `XML_GetCurrentLineNumber()`, `XML_GetCurrentColumnNumber()`,
+`XML_GetCurrentByteIndex()`, `XML_GetCurrentByteCount()` and
+`XML_GetInputContext()` as deprecated. Calling one gives a compiler warning,
+which `R CMD check` reports. Call the `*64` variant instead, such as
+`XML_GetCurrentLineNumber64()`, and declare `LinkingTo: zuxml (>= 0.1.1)`:
+older versions of zuxml do not have them.
+
 ## Check that you actually linked it
 
 On Linux and Windows a wrong `PKG_LIBS` fails at link time. **On macOS it does

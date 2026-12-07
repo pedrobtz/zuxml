@@ -49,7 +49,7 @@ test_that("the installed header and the compiled archive are the same Expat", {
     sub("^.*\\s(\\d+)\\s*$", "\\1", line)
   }
   from_header <- paste(part("MAJOR"), part("MINOR"), part("MICRO"), sep = ".")
-  # zuxml_info() reports it as "expat_2.8.4"; the header carries the three
+  # zuxml_info() reports it as "expat_2.11.0"; the header carries the three
   # numbers. Compare the numbers, not the spelling.
   expect_match(zuxml_info()$expat_version, from_header, fixed = TRUE)
 })

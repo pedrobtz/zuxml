@@ -17,7 +17,7 @@ https://github.com/libexpat/libexpat as an opt-out macro.
 ---
 --- a/xmlparse.c
 +++ b/xmlparse.c
-@@ -669,8 +669,10 @@
+@@ -653,8 +653,10 @@
  static XML_Parser getRootParserOf(XML_Parser parser,
                                    unsigned int *outLevelDiff);
  
@@ -28,11 +28,11 @@ https://github.com/libexpat/libexpat as an opt-out macro.
  
  static bool poolAppendChar(STRING_POOL *pool, XML_Char c);
  
-@@ -1121,13 +1123,7 @@
+@@ -1131,13 +1133,7 @@
  
  static struct sipkey
  ENTROPY_DEBUG(const char *label, struct sipkey entropy_128) {
--  if (getDebugLevel("EXPAT_ENTROPY_DEBUG", 0) >= 1u) {
+-  if (getDebugLevel("EXPAT_ENTROPY_DEBUG", 0) >= 1) {
 -    fprintf(stderr,
 -            "expat: Entropy: %s --> [0x" EXPAT_FMT_LLX(
 -                "016") ", 0x" EXPAT_FMT_LLX("016") "] (16 bytes)\n",
@@ -43,7 +43,7 @@ https://github.com/libexpat/libexpat as an opt-out macro.
    return entropy_128;
  }
  
-@@ -9445,8 +9441,6 @@
+@@ -10415,8 +10411,6 @@
    assert(0); /* never gets here */
    // LCOV_EXCL_STOP
  }
@@ -52,7 +52,7 @@ https://github.com/libexpat/libexpat as an opt-out macro.
  
  static unsigned long
  getDebugLevel(const char *variableName, unsigned long defaultDebugLevel) {
-@@ -9466,3 +9460,5 @@
+@@ -10436,3 +10430,5 @@
  
    return debugLevel;
  }

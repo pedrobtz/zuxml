@@ -97,13 +97,15 @@ test_that("common aliases of Expat's encodings are accepted", {
 })
 
 test_that("a name is refused alike in every encoding (#96)", {
-  # Expat's Latin-1 table, which its UTF-16 decoder also uses below U+0100,
-  # takes U+00AA, U+00B5 and U+00BA for name characters. XML 1.0 does not
-  # (5th edition NameStartChar and NameChar; 4th edition Appendix B), and
-  # neither does Expat's UTF-8 decoder. So <ª/> read as Latin-1 parsed, and
-  # serialized as UTF-8 it could not be read back. The oracle is the
-  # specification's own ranges for U+0080 to U+00FF, under every encoding
-  # and in every place a name occurs.
+  # Expat 2.8.4's Latin-1 table, which its UTF-16 decoder also used below
+  # U+0100, took U+00AA, U+00B5 and U+00BA for name characters. XML 1.0 does
+  # not (5th edition NameStartChar and NameChar; 4th edition Appendix B), and
+  # neither did Expat's UTF-8 decoder. So <ª/> read as Latin-1 parsed, and
+  # serialized as UTF-8 it could not be read back. Expat 2.11.0 fixed the
+  # table (libexpat #1507), and this test keeps a re-vendor honest: undoing
+  # that fix fails it (#122). The oracle is the specification's own ranges
+  # for U+0080 to U+00FF, under every encoding and in every place a name
+  # occurs.
   start_ok <- function(cp) {
     (cp >= 0xC0 && cp <= 0xD6) || (cp >= 0xD8 && cp <= 0xF6) || cp >= 0xF8
   }
@@ -296,4 +298,47 @@ test_that("xml_read() reads a file declared as ASCII, as NONMEM writes (#84)", {
   )), path)
   doc <- xml_read(path)
   expect_identical(xml_text(xml_find(doc, "theta")), "1.5")
+})
+
+test_that("an isolated UTF-16 surrogate is a parse error (#122)", {
+  # CVE-2026-93990 (Expat 2.8.5) and CVE-2026-134703 (2.11.0): a high
+  # surrogate not followed by a low one was accepted, and with the next unit
+  # decoded as one character, so D800 0061 arrived as U+10061. Malformed
+  # UTF-16 must not become valid, different text, in any position.
+  units <- function(...) {
+    u <- c(...)
+    as.raw(as.vector(rbind(u %% 256L, u %/% 256L)))
+  }
+  le <- function(...) c(as.raw(c(0xff, 0xfe)), units(...))
+  lt <- 0x3c; gt <- 0x3e; r <- 0x72; sl <- 0x2f; a <- 0x61; q <- 0x22
+  eq <- 0x3d; sp <- 0x20
+  docs <- list(
+    text_then_char = le(lt, r, gt, 0xD800, a, lt, sl, r, gt),
+    text_then_tag = le(lt, r, gt, 0xD800, lt, sl, r, gt),
+    text_at_end = le(lt, r, gt, a, 0xD800),
+    lone_low = le(lt, r, gt, 0xDC00, a, lt, sl, r, gt),
+    attribute = le(lt, r, sp, a, eq, q, 0xD800, a, q, sl, gt)
+  )
+  for (nm in names(docs)) {
+    expect_error(xml_parse(docs[[nm]]), class = "zuxml_parse_error",
+                 info = nm)
+  }
+  # A real pair still decodes: U+1F600 is D83D DE00.
+  ok <- le(lt, r, gt, 0xD83D, 0xDE00, lt, sl, r, gt)
+  expect_identical(xml_text(xml_root(xml_parse(ok))), "\U0001F600")
+})
+
+test_that("names use the XML 1.0 fifth-edition classes (#122)", {
+  # U+1200 (Ethiopic) is a NameStartChar in the fifth edition
+  # ([#x37F-#x1FFF]) but not in the fourth, whose classes are Unicode 2.0's.
+  # Expat 2.8.4 refused it in UTF-8 and UTF-16 alike; 2.11.0 accepts it.
+  name <- "ሀሀ"
+  doc <- paste0("<", name, " ", name, "=\"v\"/>")
+  utf16le <- c(as.raw(c(0xff, 0xfe)), iconv(doc, "UTF-8", "UTF-16LE",
+                                             toRaw = TRUE)[[1]])
+  for (input in list(utf8 = doc, utf16le = utf16le)) {
+    root <- xml_root(xml_parse(input))
+    expect_identical(xml_name(root), name)
+    expect_identical(xml_attr(root, name), "v")
+  }
 })
