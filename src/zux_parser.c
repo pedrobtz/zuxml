@@ -160,6 +160,47 @@ zux_split_name(const char *s, zux_name *out) {
   out->prefix.len = len - last - 1;
 }
 
+/* Expat's Latin-1 byte table, which its UTF-16 decoder also consults below
+ * U+0100, classifies U+00AA, U+00B5 and U+00BA as name characters. XML 1.0
+ * does not (5th edition NameStartChar and NameChar, 4th edition Appendix B),
+ * and Expat's UTF-8 decoder agrees with the specification. Left alone, <ª/>
+ * parses when the document is Latin-1 or UTF-16 and not when it is UTF-8, so
+ * zuxml serialized documents it could not read back (#96). Names reach the
+ * handlers as UTF-8 whatever the input encoding, so one check here covers
+ * every decoder; 0xC2 is only ever a lead byte, so a byte scan is exact.
+ * Across the whole BMP these are the only code points on which the decoders
+ * disagree (design section 10). */
+static int
+zux_name_ok(const char *s, size_t len) {
+  size_t i;
+  for (i = 0; i + 1 < len; i++) {
+    if ((unsigned char)s[i] == 0xC2) {
+      unsigned char c = (unsigned char)s[i + 1];
+      if (c == 0xAA || c == 0xB5 || c == 0xBA)
+        return 0;
+    }
+  }
+  return 1;
+}
+
+/* A name that fails zux_name_ok() is the error Expat's UTF-8 decoder gives
+ * the same document. The URI part of a triplet is an attribute value, not a
+ * name, and is not checked. */
+static int
+zux_check_name(zux_parser *p, const char *s, size_t len) {
+  if (zux_name_ok(s, len))
+    return 1;
+  zux_fail(p, ZUX_ERR_INVALID_XML, XML_ErrorString(XML_ERROR_INVALID_TOKEN));
+  p->expat_code = (int)XML_ERROR_INVALID_TOKEN;
+  return 0;
+}
+
+static int
+zux_check_qname(zux_parser *p, const zux_name *nm) {
+  return zux_check_name(p, nm->local.ptr, nm->local.len)
+    && zux_check_name(p, nm->prefix.ptr, nm->prefix.len);
+}
+
 static int
 zux_charge(zux_parser *p, size_t delta) {
   if (delta > p->opt.max_memory - p->mem_used) {
@@ -289,12 +330,16 @@ on_start(void *user, const XML_Char *name, const XML_Char **atts) {
   }
   for (i = 0; i < n; i++) {
     zux_split_name(atts[2 * i], &p->attrs[i].name);
+    if (! zux_check_qname(p, &p->attrs[i].name))
+      return;
     p->attrs[i].value.ptr = atts[2 * i + 1];
     p->attrs[i].value.len = strlen(atts[2 * i + 1]);
   }
 
-  p->depth++;
   zux_split_name(name, &qname);
+  if (! zux_check_qname(p, &qname))
+    return;
+  p->depth++;
   if (p->h.start_element != NULL) {
     rc = p->h.start_element(p->ctx, &qname, p->attrs, n);
     if (rc != ZUX_OK)
@@ -356,6 +401,10 @@ on_pi(void *user, const XML_Char *target, const XML_Char *data) {
 
   if (p->status != ZUX_OK)
     return;
+  /* Checked before the keep test: whether a document is well-formed cannot
+   * depend on which nodes are kept. */
+  if (! zux_check_name(p, target, strlen(target)))
+    return;
   /* Same as on_comment(): dropping the node must not split the text. */
   if (! p->opt.keep_pis || p->h.pi == NULL)
     return;
@@ -370,6 +419,18 @@ on_pi(void *user, const XML_Char *target, const XML_Char *data) {
   rc = p->h.pi(p->ctx, t, d);
   if (rc != ZUX_OK)
     zux_fail(p, rc, NULL);
+}
+
+/* Only to check the prefix: a declaration whose prefix no name uses never
+ * reaches on_start(), and would otherwise be the one place #96's names got
+ * through. */
+static void XMLCALL
+on_ns_start(void *user, const XML_Char *prefix, const XML_Char *uri) {
+  zux_parser *p = (zux_parser *)user;
+  (void)uri;
+  if (p->status != ZUX_OK || prefix == NULL)
+    return;
+  zux_check_name(p, prefix, strlen(prefix));
 }
 
 static void XMLCALL
@@ -477,6 +538,7 @@ zux_parser_new(zux_parser **out, const zux_options *opt, const zux_handlers *h,
   XML_SetCharacterDataHandler(p->xp, on_text);
   XML_SetCommentHandler(p->xp, on_comment);
   XML_SetProcessingInstructionHandler(p->xp, on_pi);
+  XML_SetStartNamespaceDeclHandler(p->xp, on_ns_start);
   XML_SetXmlDeclHandler(p->xp, on_xmldecl);
   XML_SetStartDoctypeDeclHandler(p->xp, on_doctype);
   XML_SetSkippedEntityHandler(p->xp, on_skipped_entity);

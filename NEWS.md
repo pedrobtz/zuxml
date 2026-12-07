@@ -1,5 +1,10 @@
 # zuxml (development version)
 
+* A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error
+  whatever the document's encoding. XML 1.0 does not allow them in names.
+  Before, a Latin-1 or UTF-16 document with one parsed, but its serialized
+  UTF-8 output could not be read back (#96).
+
 # zuxml 0.1.0
 
 First release.

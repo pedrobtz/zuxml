@@ -95,3 +95,72 @@ test_that("common aliases of Expat's encodings are accepted", {
                     "zuxml_document")
   }
 })
+
+test_that("a name is refused alike in every encoding (#96)", {
+  # Expat's Latin-1 table, which its UTF-16 decoder also uses below U+0100,
+  # takes U+00AA, U+00B5 and U+00BA for name characters. XML 1.0 does not
+  # (5th edition NameStartChar and NameChar; 4th edition Appendix B), and
+  # neither does Expat's UTF-8 decoder. So <ª/> read as Latin-1 parsed, and
+  # serialized as UTF-8 it could not be read back. The oracle is the
+  # specification's own ranges for U+0080 to U+00FF, under every encoding
+  # and in every place a name occurs.
+  start_ok <- function(cp) {
+    (cp >= 0xC0 && cp <= 0xD6) || (cp >= 0xD8 && cp <= 0xF6) || cp >= 0xF8
+  }
+  encode <- function(s, enc) {
+    switch(enc,
+      "UTF-8" = charToRaw(s),
+      "ISO-8859-1" = c(
+        charToRaw('<?xml version="1.0" encoding="ISO-8859-1"?>'),
+        iconv(s, "UTF-8", "latin1", toRaw = TRUE)[[1]]
+      ),
+      "UTF-16LE" = c(as.raw(c(0xff, 0xfe)),
+                     iconv(s, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1]])
+    )
+  }
+  parses <- function(bytes) {
+    tryCatch({
+      xml_parse(bytes)
+      TRUE
+    }, zuxml_parse_error = function(e) FALSE)
+  }
+  places <- c(
+    element = "<%s/>",
+    attribute = "<r %s='1'/>",
+    pi_target = "<r><?%s?></r>",
+    prefix = "<%s:r xmlns:%1$s='u'/>",
+    unused_prefix = "<r xmlns:%s='u'/>"
+  )
+  wrong <- character()
+  for (cp in 0x80:0xFF) {
+    ch <- intToUtf8(cp)
+    for (pos in c("start", "after")) {
+      name <- if (pos == "start") ch else paste0("a", ch)
+      want <- start_ok(cp) || (pos == "after" && cp == 0xB7)
+      for (place in names(places)) {
+        doc <- sprintf(places[[place]], name)
+        for (enc in c("UTF-8", "ISO-8859-1", "UTF-16LE")) {
+          if (parses(encode(doc, enc)) != want) {
+            wrong <- c(wrong, sprintf("U+%04X %s %s %s", cp, pos, place, enc))
+          }
+        }
+      }
+    }
+  }
+  expect_identical(wrong, character())
+})
+
+test_that("U+00AA, U+00B5 and U+00BA stay legal outside names (#96)", {
+  # The refusal above is for names only: in an attribute value, a comment,
+  # PI data and text they are ordinary characters, and a Latin-1 document
+  # carrying them serializes to UTF-8 that parses back to the same tree.
+  latin1 <- as.raw(c(
+    charToRaw('<?xml version="1.0" encoding="ISO-8859-1"?><r a'),
+    0xb7, charToRaw('="'), 0xaa, charToRaw('"><!--'), 0xb5,
+    charToRaw('--><?p '), 0xba, charToRaw('?>'), 0xe9, charToRaw("</r>")
+  ))
+  doc <- xml_parse(latin1)
+  again <- xml_parse(xml_serialize(doc))
+  expect_identical(xml_serialize(again), xml_serialize(doc))
+  expect_identical(xml_attr(xml_root(again), "a·"), "ª")
+})

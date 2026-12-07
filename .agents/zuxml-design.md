@@ -362,6 +362,8 @@ All output is UTF-8. Strings reach R via `Rf_mkCharLenCE(..., CE_UTF8)`.
 
 Malformed input is an error. Never silently substitute replacement characters.
 
+**Names are checked the same in every encoding (#96, 2026-12-07).** Expat's Latin-1 byte table, which its UTF-16 decoder also uses below U+0100, takes U+00AA, U+00B5 and U+00BA (ª, µ, º) as name characters. XML 1.0 does not, in either the 5th edition's `NameStartChar`/`NameChar` or the 4th edition's Appendix B, and Expat's UTF-8 decoder agrees with the specification. So `<ª/>` parsed when the document was Latin-1 or UTF-16, and its UTF-8 serialization could not be read back; `fuzz_roundtrip` found it. Across the whole BMP these are the only code points on which the decoders disagree, checked by parsing each one as a name in UTF-8 and UTF-16. The seam (`zux_parser.c`) refuses an element name, attribute name, PI target or namespace prefix that contains one, with the parse error and Expat code (`XML_ERROR_INVALID_TOKEN`) the UTF-8 decoder gives. The check is in the seam, not a second patch to the vendored tree, so archive consumers do not get it (see §15 on what they do not inherit). In values, text, comments and PI data the three characters are ordinary and pass through.
+
 ---
 
 ## 11. Security and limits
@@ -794,7 +796,7 @@ Small local fixtures only: Atom, RSS, SOAP, SVG, S3/AWS XML error responses, Web
 
 Targets: whole-document parse, incremental feed, namespace splitting, tree builder, attribute copying, text coalescing, serializer. libFuzzer primary, AFL++ where useful, under ASan + UBSan (MSan where practical). Seed from the corpus and from upstream Expat corpora. Run in CI on a schedule, not only on push.
 
-Built: **three** targets. `fuzz_tree` covers whole-document parse and tree building. `fuzz_feed` covers incremental feed, with the fuzzer choosing the chunk size. `fuzz_roundtrip` covers the serializer, as a fixed point. Namespace splitting, attribute copying and text coalescing are reached through those rather than targeted on their own. Neither MSan nor AFL++ is used, and the seeds are the 22 files in `fuzz/corpus/`, not upstream Expat corpora. `tools/run-fuzz` runs them only after `fuzz/fuzz_canary.c`, which must crash, has shown the gate can see a crash. CI caches the grown corpus between runs.
+Built: **three** targets. `fuzz_tree` covers whole-document parse and tree building. `fuzz_feed` covers incremental feed, with the fuzzer choosing the chunk size. `fuzz_roundtrip` covers the serializer, as a fixed point. Namespace splitting, attribute copying and text coalescing are reached through those rather than targeted on their own. Neither MSan nor AFL++ is used, and the seeds are the 24 files in `fuzz/corpus/`, not upstream Expat corpora. `tools/run-fuzz` runs them only after `fuzz/fuzz_canary.c`, which must crash, has shown the gate can see a crash. CI caches the grown corpus between runs.
 
 ---
 
