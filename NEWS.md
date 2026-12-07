@@ -1,14 +1,20 @@
-# zuxml (development version)
+# zuxml 0.1.1
+
+## Bug fixes
+
+* A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error
+  whatever the document's encoding. XML 1.0 does not allow them in names.
+  Before, a Latin-1 or UTF-16 document with one parsed, but its serialized
+  UTF-8 output could not be read back (#96).
 
 * An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA
   aliases, or as `"ASCII"`, which NONMEM writes in its `run.xml`. Expat
   accepted only `"US-ASCII"` and `"ISO-8859-1"`, so these documents failed
   with an unknown-encoding error (#84).
 
-* A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error
-  whatever the document's encoding. XML 1.0 does not allow them in names.
-  Before, a Latin-1 or UTF-16 document with one parsed, but its serialized
-  UTF-8 output could not be read back (#96).
+* `xml_read()` raises `zuxml_invalid_argument` for a path or URL that cannot
+  be opened, such as an HTTP 404, as it already did for a file that does not
+  exist. Before, it was an unclassed error (#119).
 
 # zuxml 0.1.0
 

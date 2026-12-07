@@ -1,6 +1,6 @@
 # zu_source.R -- turning what a user passes into a readable connection.
 #
-# Origin: zuxml 0.1.0, R/zu_source.R. This file is meant to be copied
+# Origin: zuxml 0.1.1, R/zu_source.R. This file is meant to be copied
 # verbatim into sibling packages (zuhtml, zujson, zuyaml), together with
 # src/zu_source.h; keep this line current so drift between copies is
 # visible. It knows nothing about the format being read.

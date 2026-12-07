@@ -81,7 +81,8 @@ test_that("an open text-mode connection is rejected", {
   writeLines("<r/>", f)
   con <- file(f, "r")
   on.exit(close(con), add = TRUE)
-  expect_error(read_input(con), msg("an open connection must be in binary mode"))
+  expect_error(read_input(con), msg("an open connection must be in binary mode"),
+               class = err_class)
 })
 
 test_that("a non-blocking connection is rejected", {
@@ -99,13 +100,15 @@ test_that("a closed connection handle is a prefixed error, not a crash", {
   writeLines("<r/>", f)
   con <- file(f, "rb")
   close(con)
-  expect_error(read_input(con), msg("an invalid connection"))
+  expect_error(read_input(con), msg("an invalid connection"), class = err_class)
 })
 
 test_that("a bad input is a classed, prefixed error", {
-  expect_error(read_input(1L), msg("`path` must be"))
-  expect_error(read_input(c("a.xml", "b.xml")), msg("`path` must be"))
-  expect_error(read_input(NA_character_), msg("`path` must be"))
+  expect_error(read_input(1L), msg("`path` must be"), class = err_class)
+  expect_error(read_input(c("a.xml", "b.xml")), msg("`path` must be"),
+               class = err_class)
+  expect_error(read_input(NA_character_), msg("`path` must be"),
+               class = err_class)
 })
 
 test_that("a URL that cannot be opened is a prefixed error, without a warning", {
@@ -114,7 +117,8 @@ test_that("a URL that cannot be opened is a prefixed error, without a warning", 
   missing <- paste0("file://", file.path(tempdir(), "no-such-file.xml"))
   before <- nrow(showConnections(all = TRUE))
   expect_no_warning(
-    expect_error(read_input(missing), msg("cannot open file .*no-such-file"))
+    expect_error(read_input(missing), msg("cannot open file .*no-such-file"),
+                 class = err_class)
   )
   expect_identical(nrow(showConnections(all = TRUE)), before)
 })

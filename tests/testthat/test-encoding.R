@@ -115,33 +115,51 @@ test_that("a name is refused alike in every encoding (#96)", {
         iconv(s, "UTF-8", "latin1", toRaw = TRUE)[[1]]
       ),
       "UTF-16LE" = c(as.raw(c(0xff, 0xfe)),
-                     iconv(s, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1]])
+                     iconv(s, "UTF-8", "UTF-16LE", toRaw = TRUE)[[1]]),
+      "UTF-16BE" = c(as.raw(c(0xfe, 0xff)),
+                     iconv(s, "UTF-8", "UTF-16BE", toRaw = TRUE)[[1]])
     )
   }
-  parses <- function(bytes) {
+  # "ok", or the class of the error.
+  outcome <- function(bytes, ...) {
     tryCatch({
-      xml_parse(bytes)
-      TRUE
-    }, zuxml_parse_error = function(e) FALSE)
+      xml_parse(bytes, ...)
+      "ok"
+    }, zuxml_error = function(e) class(e)[[1]])
   }
-  places <- c(
-    element = "<%s/>",
-    attribute = "<r %s='1'/>",
-    pi_target = "<r><?%s?></r>",
-    prefix = "<%s:r xmlns:%1$s='u'/>",
-    unused_prefix = "<r xmlns:%s='u'/>"
+  # Each place, with the parse options it is tried under and what a valid
+  # and an invalid name give there. Dropping comments and PIs must not
+  # change the answer (#108); a DOCTYPE name is checked whether or not
+  # DOCTYPE is allowed, so the error class matches UTF-8 in both (#105).
+  places <- list(
+    element = list("<%s/>", list(), "ok", "zuxml_parse_error"),
+    attribute = list("<r %s='1'/>", list(), "ok", "zuxml_parse_error"),
+    pi_target = list("<r><?%s?></r>", list(), "ok", "zuxml_parse_error"),
+    pi_dropped = list("<r><?%s?></r>", list(comments = FALSE, pis = FALSE),
+                      "ok", "zuxml_parse_error"),
+    prefix = list("<%s:r xmlns:%1$s='u'/>", list(), "ok", "zuxml_parse_error"),
+    unused_prefix = list("<r xmlns:%s='u'/>", list(), "ok",
+                         "zuxml_parse_error"),
+    doctype = list("<!DOCTYPE %s><r/>", list(allow_doctype = TRUE), "ok",
+                   "zuxml_parse_error"),
+    doctype_refused = list("<!DOCTYPE %s><r/>", list(allow_doctype = FALSE),
+                           "zuxml_doctype_error", "zuxml_parse_error")
   )
   wrong <- character()
   for (cp in 0x80:0xFF) {
     ch <- intToUtf8(cp)
     for (pos in c("start", "after")) {
       name <- if (pos == "start") ch else paste0("a", ch)
-      want <- start_ok(cp) || (pos == "after" && cp == 0xB7)
+      valid <- start_ok(cp) || (pos == "after" && cp == 0xB7)
       for (place in names(places)) {
-        doc <- sprintf(places[[place]], name)
-        for (enc in c("UTF-8", "ISO-8859-1", "UTF-16LE")) {
-          if (parses(encode(doc, enc)) != want) {
-            wrong <- c(wrong, sprintf("U+%04X %s %s %s", cp, pos, place, enc))
+        pl <- places[[place]]
+        doc <- sprintf(pl[[1]], name)
+        want <- if (valid) pl[[3]] else pl[[4]]
+        for (enc in c("UTF-8", "ISO-8859-1", "UTF-16LE", "UTF-16BE")) {
+          got <- do.call(outcome, c(list(encode(doc, enc)), pl[[2]]))
+          if (got != want) {
+            wrong <- c(wrong, sprintf("U+%04X %s %s %s: %s", cp, pos, place,
+                                      enc, got))
           }
         }
       }
@@ -206,6 +224,52 @@ test_that("a declaration may name US-ASCII or ISO-8859-1 by an alias (#84)", {
   expect_identical(outcome("US-ASCII", bodies$high_text),
                    "zuxml_parse_error")
   expect_identical(outcome("ISO-8859-1", bodies$high_text), "<r>\u00e9</r>")
+})
+
+test_that("an alias in a UTF-16 document is refused as its name is (#104)", {
+  # Expat refuses a known single-byte name declared in a UTF-16 document.
+  # An alias went to the unknown-encoding handler instead, which accepted it,
+  # and Expat switched to a single-byte map right after the declaration: a
+  # UTF-16 declaration followed by ASCII bytes parsed as that ASCII. The
+  # oracle is the canonical name again, now in every 16-bit container, with
+  # the rest of the document in UTF-16 or smuggled in as single bytes.
+  utf16 <- function(s, be) {
+    iconv(s, "UTF-8", if (be) "UTF-16BE" else "UTF-16LE", toRaw = TRUE)[[1]]
+  }
+  outcome <- function(enc, be, bom, rest_utf16) {
+    decl <- sprintf('<?xml version="1.0" encoding="%s"?>', enc)
+    body <- "<r a='1'>hi!</r>"
+    bytes <- c(
+      if (bom) as.raw(if (be) c(0xfe, 0xff) else c(0xff, 0xfe)),
+      utf16(decl, be),
+      if (rest_utf16) utf16(body, be) else charToRaw(body)
+    )
+    tryCatch(xml_serialize(xml_parse(bytes)),
+             zuxml_error = function(e) class(e)[[1]])
+  }
+  aliases <- list("US-ASCII" = c("ASCII", "us", "cp367"),
+                  "ISO-8859-1" = c("latin1", "l1", "CP819"))
+  for (canonical in names(aliases)) {
+    for (be in c(FALSE, TRUE)) for (bom in c(TRUE, FALSE)) {
+      for (rest_utf16 in c(TRUE, FALSE)) {
+        want <- outcome(canonical, be, bom, rest_utf16)
+        expect_identical(want, "zuxml_encoding_error")
+        for (alias in aliases[[canonical]]) {
+          expect_identical(outcome(alias, be, bom, rest_utf16), want,
+                           info = paste(alias, be, bom, rest_utf16))
+        }
+      }
+    }
+  }
+  # The byte-order mark arriving one byte per feed: the parser has to have
+  # seen both bytes by the time Expat reads the declaration.
+  smuggled <- c(as.raw(c(0xff, 0xfe)),
+                utf16('<?xml version="1.0" encoding="latin1"?>', FALSE),
+                charToRaw("<r/>"))
+  expect_identical(zux_event_log(smuggled, chunk = 1L)$status,
+                   zux_event_log(smuggled)$status)
+  expect_identical(zux_event_log(smuggled)$status,
+                   "invalid or unsupported encoding")
 })
 
 test_that("other unknown encoding names stay an encoding error (#84)", {

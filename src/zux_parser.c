@@ -47,6 +47,12 @@ struct zux_parser {
 
   size_t mem_used;
 
+  /* The input's first two bytes, kept by zux_parser_feed() for
+   * on_unknown_encoding(): Expat needs the whole declaration before it
+   * consults the handler, so both are always in by then (#104). */
+  unsigned char sig[2];
+  size_t nsig;
+
   int finished;
 };
 
@@ -190,11 +196,19 @@ static int
 zux_check_name(zux_parser *p, const char *s, size_t len) {
   if (zux_name_ok(s, len))
     return 1;
-  zux_fail(p, ZUX_ERR_INVALID_XML, XML_ErrorString(XML_ERROR_INVALID_TOKEN));
-  p->expat_code = (int)XML_ERROR_INVALID_TOKEN;
+  /* The code goes with the failure this call records. zux_fail() keeps an
+   * earlier error, and so must its Expat code (#109). */
+  if (p->status == ZUX_OK) {
+    zux_fail(p, ZUX_ERR_INVALID_XML,
+             XML_ErrorString(XML_ERROR_INVALID_TOKEN));
+    p->expat_code = (int)XML_ERROR_INVALID_TOKEN;
+  }
   return 0;
 }
 
+/* The prefix half cannot fail today: a prefix other than "xml" must be
+ * declared, and on_ns_start() refuses the declaration first. It stays as
+ * defence in depth, so the rule does not rest on handler order (#109). */
 static int
 zux_check_qname(zux_parser *p, const zux_name *nm) {
   return zux_check_name(p, nm->local.ptr, nm->local.len)
@@ -468,10 +482,14 @@ static void XMLCALL
 on_doctype(void *user, const XML_Char *name, const XML_Char *sysid,
            const XML_Char *pubid, int has_internal_subset) {
   zux_parser *p = (zux_parser *)user;
-  (void)name;
   (void)sysid;
   (void)pubid;
   if (p->status != ZUX_OK)
+    return;
+  /* The DOCTYPE name is a Name too (#105), checked before the allow test
+   * so that an invalid one is the parse error UTF-8 gives whether or not
+   * DOCTYPE is allowed. */
+  if (name != NULL && ! zux_check_name(p, name, strlen(name)))
     return;
   if (! p->opt.allow_doctype) {
     zux_fail(p, ZUX_ERR_DOCTYPE, NULL);
@@ -544,11 +562,35 @@ zux_in_list(const char *name, const char *const *list) {
  * Expat treats as an invalid byte, as its own US-ASCII decoder does; for
  * Latin-1 every byte is its own code point. Expat then classifies the
  * characters by Unicode, as its UTF-8 decoder does (design section 10). */
+/* Whether the input is 16-bit: a UTF-16 byte-order mark, or "<" as a
+ * 16-bit unit. XML has no NUL, so 3C 00 and 00 3C cannot start a document
+ * in a single-byte encoding. */
+static int
+zux_input_is_16bit(const zux_parser *p) {
+  unsigned char a, b;
+  if (p->nsig < 2)
+    return 0;
+  a = p->sig[0];
+  b = p->sig[1];
+  return (a == 0xFF && b == 0xFE) || (a == 0xFE && b == 0xFF)
+    || (a == 0x3C && b == 0x00) || (a == 0x00 && b == 0x3C);
+}
+
 static int XMLCALL
 on_unknown_encoding(void *data, const XML_Char *name, XML_Encoding *info) {
+  const zux_parser *p = (const zux_parser *)data;
   int i, top;
-  (void)data;
+  /* Expat never passes a NULL name; refused rather than dereferenced. */
   if (name == NULL)
+    return XML_STATUS_ERROR;
+  /* Expat refuses a known single-byte name declared in a UTF-16 document
+   * (XML_ERROR_INCORRECT_ENCODING), but does not apply that check to a name
+   * this handler maps. Accepting it would switch the decoder to single
+   * bytes right after the declaration, so UTF-16 followed by ASCII would
+   * parse as that ASCII (#104). Refusing gives an encoding error, as the
+   * canonical name does. A protocol encoding (opt.encoding) is the caller's
+   * explicit choice and overrides the declaration, so it is left alone. */
+  if (p->opt.encoding == NULL && zux_input_is_16bit(p))
     return XML_STATUS_ERROR;
   if (zux_in_list(name, zux_ascii_aliases))
     top = 0x7F;
@@ -608,7 +650,7 @@ zux_parser_new(zux_parser **out, const zux_options *opt, const zux_handlers *h,
   XML_SetXmlDeclHandler(p->xp, on_xmldecl);
   XML_SetStartDoctypeDeclHandler(p->xp, on_doctype);
   XML_SetSkippedEntityHandler(p->xp, on_skipped_entity);
-  XML_SetUnknownEncodingHandler(p->xp, on_unknown_encoding, NULL);
+  XML_SetUnknownEncodingHandler(p->xp, on_unknown_encoding, p);
   /* No XML_SetHashSalt: Expat already salts from the OS entropy backend
    * chosen in src/expat_config.h, which is the strongest source we have. */
 
@@ -655,6 +697,11 @@ zux_parser_feed(zux_parser *p, const void *data, size_t n) {
   if (n > (size_t)0x7fffffff)
     return ZUX_ERR_INVALID_ARGUMENT;
 
+  if (p->nsig < 2 && n > 0) {
+    size_t k = 2 - p->nsig < n ? 2 - p->nsig : n;
+    memcpy(p->sig + p->nsig, data, k);
+    p->nsig += k;
+  }
   if (XML_Parse(p->xp, (const char *)data, (int)n, 0) == XML_STATUS_ERROR)
     zux_absorb_expat_error(p);
   return p->status;

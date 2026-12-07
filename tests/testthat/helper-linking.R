@@ -40,6 +40,10 @@ archive_symbols <- function(archive) {
   out <- suppressWarnings(
     system2(nm, c("-g", shQuote(archive)), stdout = TRUE, stderr = FALSE)
   )
-  skip_if(!is.character(out) || length(out) == 0L, "nm produced no output")
+  # Not a skip either (#110): nm exists and so does the archive, so empty
+  # output means an empty or corrupt archive, the failure this file is for.
+  expect_true(is.character(out) && length(out) > 0L,
+              label = paste("nm output for", archive))
+  if (!is.character(out)) return(character())
   grep("^[0-9a-fA-F ]*\\s[A-Za-z]\\s", out, value = TRUE)
 }
