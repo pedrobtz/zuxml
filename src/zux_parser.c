@@ -474,10 +474,14 @@ static void XMLCALL
 on_doctype(void *user, const XML_Char *name, const XML_Char *sysid,
            const XML_Char *pubid, int has_internal_subset) {
   zux_parser *p = (zux_parser *)user;
-  (void)name;
   (void)sysid;
   (void)pubid;
   if (p->status != ZUX_OK)
+    return;
+  /* The DOCTYPE name is a Name too (#105), checked before the allow test
+   * so that an invalid one is the parse error UTF-8 gives whether or not
+   * DOCTYPE is allowed. */
+  if (name != NULL && ! zux_check_name(p, name, strlen(name)))
     return;
   if (! p->opt.allow_doctype) {
     zux_fail(p, ZUX_ERR_DOCTYPE, NULL);
