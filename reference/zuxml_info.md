@@ -23,7 +23,7 @@ An object of class `zuxml_info`: a list with elements `zuxml_version`,
 ``` r
 zuxml_info()
 #> zuxml 0.1.1
-#> Expat:             expat_2.8.4
+#> Expat:             expat_2.11.0
 #> Namespaces:        yes
 #> DTD:               disabled
 #> General entities:  disabled

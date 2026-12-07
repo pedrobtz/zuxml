@@ -2,6 +2,21 @@
 
 ## zuxml 0.1.1
 
+### Security
+
+- The bundled Expat is updated from 2.8.4 to 2.11.0, which fixes eleven
+  CVEs. Two of them reached zuxml: a UTF-16 document with an unpaired
+  surrogate parsed, and the text that reached R was not what the
+  document held (CVE-2026-93990, CVE-2026-134703). It is now a parse
+  error ([\#122](https://github.com/pedrobtz/zuxml/issues/122)).
+
+### Other changes
+
+- Element, attribute and other names now follow the fifth edition of XML
+  1.0, as they do in Expat 2.11.0. Names may use the characters Unicode
+  added after version 2.0, such as Ethiopic, which the fourth edition
+  did not allow ([\#122](https://github.com/pedrobtz/zuxml/issues/122)).
+
 ### Bug fixes
 
 - A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse

@@ -346,6 +346,18 @@ copy of Expat is linked into your shared object. When zuxml updates its
 bundled Expat, for a security fix or otherwise, your users get the fix
 only once your package is rebuilt and re-released against the new zuxml.
 R does not rebuild <code>LinkingTo</code> dependents on upgrade.</p>
+<p><strong>Deprecated functions warn.</strong> zuxml 0.1.1 bundles Expat
+2.11.0, whose <code>expat.h</code> marks
+<code>XML_GetCurrentLineNumber()</code>,
+<code>XML_GetCurrentColumnNumber()</code>,
+<code>XML_GetCurrentByteIndex()</code>,
+<code>XML_GetCurrentByteCount()</code> and
+<code>XML_GetInputContext()</code> as deprecated. Calling one gives a
+compiler warning, which <code>R CMD check</code> reports. Call the
+<code>*64</code> variant instead, such as
+<code>XML_GetCurrentLineNumber64()</code>, and declare
+<code>LinkingTo: zuxml (&gt;= 0.1.1)</code>: older versions of zuxml do
+not have them.</p>
 </div>
 <div class="section level2">
 <h2 id="check-that-you-actually-linked-it">Check that you actually linked it<a class="anchor" aria-label="anchor" href="#check-that-you-actually-linked-it"></a>

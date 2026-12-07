@@ -43,6 +43,14 @@
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.1" id="zuxml-011">zuxml 0.1.1<a class="anchor" aria-label="anchor" href="#zuxml-011"></a></h2>
 <div class="section level3">
+<h3 id="security-0-1-1">Security<a class="anchor" aria-label="anchor" href="#security-0-1-1"></a></h3>
+<ul><li>The bundled Expat is updated from 2.8.4 to 2.11.0, which fixes eleven CVEs. Two of them reached zuxml: a UTF-16 document with an unpaired surrogate parsed, and the text that reached R was not what the document held (CVE-2026-93990, CVE-2026-134703). It is now a parse error (<a href="https://github.com/pedrobtz/zuxml/issues/122" class="external-link">#122</a>).</li>
+</ul></div>
+<div class="section level3">
+<h3 id="other-changes-0-1-1">Other changes<a class="anchor" aria-label="anchor" href="#other-changes-0-1-1"></a></h3>
+<ul><li>Element, attribute and other names now follow the fifth edition of XML 1.0, as they do in Expat 2.11.0. Names may use the characters Unicode added after version 2.0, such as Ethiopic, which the fourth edition did not allow (<a href="https://github.com/pedrobtz/zuxml/issues/122" class="external-link">#122</a>).</li>
+</ul></div>
+<div class="section level3">
 <h3 id="bug-fixes-0-1-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-1"></a></h3>
 <ul><li><p>A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error whatever the document’s encoding. XML 1.0 does not allow them in names. Before, a Latin-1 or UTF-16 document with one parsed, but its serialized UTF-8 output could not be read back (<a href="https://github.com/pedrobtz/zuxml/issues/96" class="external-link">#96</a>).</p></li>
 <li><p>An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA aliases, or as <code>"ASCII"</code>, which NONMEM writes in its <code>run.xml</code>. Expat accepted only <code>"US-ASCII"</code> and <code>"ISO-8859-1"</code>, so these documents failed with an unknown-encoding error (<a href="https://github.com/pedrobtz/zuxml/issues/84" class="external-link">#84</a>).</p></li>
