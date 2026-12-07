@@ -7,7 +7,7 @@
 
     <a class="navbar-brand me-2" href="../index.html">zuxml</a>
 
-    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.0.9000</small>
+    <small class="nav-text text-muted me-auto" data-bs-toggle="tooltip" data-bs-placement="bottom" title="">0.1.1</small>
 
 
     <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbar" aria-controls="navbar" aria-expanded="false" aria-label="Toggle navigation">
@@ -41,10 +41,14 @@
     </div>
 
     <div class="section level2">
-<h2 class="pkg-version" data-toc-text="development version" id="zuxml-development-version">zuxml (development version)<a class="anchor" aria-label="anchor" href="#zuxml-development-version"></a></h2>
-<ul><li><p>An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA aliases, or as <code>"ASCII"</code>, which NONMEM writes in its <code>run.xml</code>. Expat accepted only <code>"US-ASCII"</code> and <code>"ISO-8859-1"</code>, so these documents failed with an unknown-encoding error (<a href="https://github.com/pedrobtz/zuxml/issues/84" class="external-link">#84</a>).</p></li>
-<li><p>A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error whatever the document’s encoding. XML 1.0 does not allow them in names. Before, a Latin-1 or UTF-16 document with one parsed, but its serialized UTF-8 output could not be read back (<a href="https://github.com/pedrobtz/zuxml/issues/96" class="external-link">#96</a>).</p></li>
+<h2 class="pkg-version" data-toc-text="0.1.1" id="zuxml-011">zuxml 0.1.1<a class="anchor" aria-label="anchor" href="#zuxml-011"></a></h2>
+<div class="section level3">
+<h3 id="bug-fixes-0-1-1">Bug fixes<a class="anchor" aria-label="anchor" href="#bug-fixes-0-1-1"></a></h3>
+<ul><li><p>A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error whatever the document’s encoding. XML 1.0 does not allow them in names. Before, a Latin-1 or UTF-16 document with one parsed, but its serialized UTF-8 output could not be read back (<a href="https://github.com/pedrobtz/zuxml/issues/96" class="external-link">#96</a>).</p></li>
+<li><p>An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA aliases, or as <code>"ASCII"</code>, which NONMEM writes in its <code>run.xml</code>. Expat accepted only <code>"US-ASCII"</code> and <code>"ISO-8859-1"</code>, so these documents failed with an unknown-encoding error (<a href="https://github.com/pedrobtz/zuxml/issues/84" class="external-link">#84</a>).</p></li>
+<li><p><code><a href="../reference/xml_parse.html">xml_read()</a></code> raises <code>zuxml_invalid_argument</code> for a path or URL that cannot be opened, such as an HTTP 404, as it already did for a file that does not exist. Before, it was an unclassed error (<a href="https://github.com/pedrobtz/zuxml/issues/119" class="external-link">#119</a>).</p></li>
 </ul></div>
+</div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="zuxml-010">zuxml 0.1.0<a class="anchor" aria-label="anchor" href="#zuxml-010"></a></h2><p class="text-muted">CRAN release: 2026-10-27</p>
 <p>First release.</p>
