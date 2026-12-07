@@ -1,0 +1,20 @@
+# Tags each CRAN submission and opens the development-version bump.
+# Commit CRAN-SUBMISSION after `devtools::submit_cran()`; that push is the
+# whole release step: the submitted commit is tagged with the bare version,
+# the GitHub release takes that version's NEWS.md section, and a pull request
+# bumps main to <version>.9000. Keep CRAN-SUBMISSION in .Rbuildignore, not
+# .gitignore. Holds a write token, so it is pinned by commit SHA (ci.md).
+on:
+  push:
+    paths: [CRAN-SUBMISSION]
+  workflow_dispatch:
+
+name: cran-release.yaml
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  cran-release:
+    uses: pedrobtz/r-actions/.github/workflows/cran-release.yml@e0f5a6f73e9113dea554684094f5775a0227608b # v1.52.0
