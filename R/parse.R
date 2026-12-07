@@ -114,7 +114,11 @@ xml_read <- function(path, encoding = NULL, ...) {
   # input is read whole and handed to xml_parse().
   zux_check_encoding(encoding)
   opts <- zux_options(encoding = encoding, ...)
-  input <- zu_open_input(path, what = "path", abort = zux_invalid_argument)
+  # A path or URL that cannot be opened is an unusable `path`, the same
+  # class as one that does not exist (#119).
+  input <- zu_open_input(path, what = "path", abort = zux_invalid_argument,
+                         fail = function(message)
+                           zux_invalid_argument("path", message))
   if (input$close) on.exit(close(input$con), add = TRUE)
   if (!zux_native_encoding(encoding))
     return(xml_parse(zu_read_all(input$con), encoding = encoding, ...))

@@ -1,5 +1,9 @@
 # zuxml (development version)
 
+* `xml_read()` raises `zuxml_invalid_argument` for a path or URL that cannot
+  be opened, such as an HTTP 404, as it already did for a file that does not
+  exist. Before, it was an unclassed error (#119).
+
 * An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA
   aliases, or as `"ASCII"`, which NONMEM writes in its `run.xml`. Expat
   accepted only `"US-ASCII"` and `"ISO-8859-1"`, so these documents failed
