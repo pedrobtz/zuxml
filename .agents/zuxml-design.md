@@ -745,6 +745,8 @@ These are the specific things that break Expat vendoring, named so CI does not h
 
 `R CMD INSTALL` compiles plain `.c` files through R's own toolchain. No CMake, no autotools, at any point.
 
+**Branches no CI leg builds (recorded 2026-12-07, #111).** Every leg is little-endian, so `BYTEORDER 4321` is never compiled. r-actions' `arch.yml` has no big-endian leg, and one would need QEMU. The entropy branches are built one per platform: `rand_s` on Windows, `arc4random_buf` on macOS, `getrandom` on Linux and the CRAN-like containers. The `/dev/urandom` fallback is built by none. Both are unverified, not tested. Each is a few lines that pick a constant or a call, and an unknown platform is a compile-time `#error`, never a silent guess. `test-init.R` asserts that some source and some byte order were chosen, not which.
+
 ### Updating
 
 `tools/update-expat <version>` fetches the release tarball and records its SHA-256 (trust on first use, as `PROVENANCE` says). It replaces `src/vendor/expat/` with the files listed in `tools/expat-files.txt`, `COPYING` and `AUTHORS` among them, rewrites `src/vendor/PROVENANCE`, and names the next steps: `tools/verify-vendor`, then `R CMD check`, then fuzzing. It does not run them itself. It applies `tools/patches/*.patch` in order and lists them in `PROVENANCE`; a patch that no longer applies fails the update and must be rebased by hand. Rewriting `PROVENANCE` drops its hand-written *Why this version is the floor* and *Known unfixed issues* sections, so restore them by hand. `tools/verify-vendor` re-derives the tree and fails if it differs from what is committed. XML parsers get security releases; this has to be a 10-minute job.
