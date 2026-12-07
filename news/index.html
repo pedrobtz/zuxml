@@ -42,7 +42,9 @@
 
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="development version" id="zuxml-development-version">zuxml (development version)<a class="anchor" aria-label="anchor" href="#zuxml-development-version"></a></h2>
-</div>
+<ul><li><p>An XML declaration may name US-ASCII or ISO-8859-1 by any of their IANA aliases, or as <code>"ASCII"</code>, which NONMEM writes in its <code>run.xml</code>. Expat accepted only <code>"US-ASCII"</code> and <code>"ISO-8859-1"</code>, so these documents failed with an unknown-encoding error (<a href="https://github.com/pedrobtz/zuxml/issues/84" class="external-link">#84</a>).</p></li>
+<li><p>A name containing U+00AA, U+00B5 or U+00BA (ª, µ, º) is now a parse error whatever the document’s encoding. XML 1.0 does not allow them in names. Before, a Latin-1 or UTF-16 document with one parsed, but its serialized UTF-8 output could not be read back (<a href="https://github.com/pedrobtz/zuxml/issues/96" class="external-link">#96</a>).</p></li>
+</ul></div>
     <div class="section level2">
 <h2 class="pkg-version" data-toc-text="0.1.0" id="zuxml-010">zuxml 0.1.0<a class="anchor" aria-label="anchor" href="#zuxml-010"></a></h2><p class="text-muted">CRAN release: 2026-10-27</p>
 <p>First release.</p>
