@@ -25,16 +25,20 @@ on:
   # No `push:`: a pull request already checks its merge with main,
   # and the schedule checks main (r-actions README, "Pushes to main").
   schedule:
-    # Daily while the next release changes src/, so gctorture's scheduled
-    # step-20 run sees it; weekly ("51 4 * * 1") again after the release.
+    # Weekly now that 0.1.1 is released; daily ("17 3 * * *") again while a
+    # release changes src/, so gctorture's scheduled step-100 run sees it.
     # r-actions skips a scheduled run on a commit already checked green.
-    - cron: "17 3 * * *"
+    - cron: "51 4 * * 1"
   workflow_dispatch:
   pull_request:
 
 name: native-checks
 
 permissions: read-all
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
 
 jobs:
   # tools/verify-vendor re-downloads the pinned Expat tarball, applies
@@ -89,6 +93,8 @@ jobs:
     uses: pedrobtz/r-actions/.github/workflows/sanitizers.yml@v1
     with:
       asan: true
+      # quick skips the ASan containers; UBSan runs on every push.
+      profile: auto
 
   # --leak-check=full because R's own --use-valgrind does not set it, and
   # without it a "definitely lost" total arrives with no stack: the first run
@@ -110,6 +116,8 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/valgrind.yml@v1
     with:
+      # quick skips valgrind; the schedule, a dispatch and full-ci run it.
+      profile: auto
       valgrind-opts: >-
         --leak-check=full
         --show-leak-kinds=definite,indirect
@@ -130,12 +138,13 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/lto.yml@v1
 
-  # The default step of 20 is kept, unlike packages that have to raise it:
-  # the test suite finishes in seconds uninstrumented, so the most sensitive
-  # setting is affordable. Raise `step`
-  # before raising the timeout if that stops being true -- cost scales as
-  # roughly 1/step, and what a larger step gives up is the odds of a
-  # collection landing while a given unprotected SEXP is live, not coverage.
+  # A pull request runs r-actions' wide quick step under a 10-minute budget,
+  # past which the check fails red; the schedule and a dispatch run step 100,
+  # the portfolio's sensitive setting since 2026-12-03 (r-actions
+  # examples/gctorture.yml). Without a profile every pull request ran the full
+  # step: 34 minutes. Dispatch it on the branch with `gh workflow run
+  # native-checks.yaml --ref <branch>` before a release or a PROTECT or
+  # finalizer change.
   gctorture:
     # Labels are decided here, without a runner (ci.md, Labels).
     if: >-
@@ -145,6 +154,42 @@ jobs:
         || contains(github.event.pull_request.labels.*.name, 'ci:minimal')
         || contains(github.event.pull_request.labels.*.name, 'skip-ci:native-checks'))
     uses: pedrobtz/r-actions/.github/workflows/gctorture.yml@v1
+    with:
+      profile: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && 'full' || 'quick' }}
+      # Inverted, because `cond && 0 || 10` is always 10: an expression
+      # treats 0 as false.
+      test-timeout-minutes: ${{ (github.event_name != 'schedule' && github.event_name != 'workflow_dispatch') && 10 || 0 }}
+      timeout-minutes: 240
+
+  # A scheduled failure otherwise notifies only whoever last edited the cron
+  # line. This keeps one open issue, labelled gctorture, while the scheduled
+  # run is red: it opens it, comments on it at each further failure, and
+  # closes it on the next green run (r-actions examples/gctorture.yml).
+  gctorture-report:
+    needs: gctorture
+    # always(), so a failed or timed-out run is reported rather than skipping
+    # this job; skipped means a docs-only change and says nothing.
+    if: ${{ always() && github.event_name == 'schedule' && needs.gctorture.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Open, update or close the gctorture issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RESULT: ${{ needs.gctorture.result }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          open=$(gh issue list --repo "$REPO" --label gctorture --state open \
+                   --json number --jq '.[0].number // empty')
+          if [ "$RESULT" = success ]; then
+            if [ -n "$open" ]; then
+              gh issue close "$open" --repo "$REPO" --comment "Green again on ${SHA:0:7}: $RUN"
+            fi
 
   # Hard-failing rather than informational: a warning nobody opens is not how
   # to hear about an unprotected SEXP, and PROTECT errors are precisely the
