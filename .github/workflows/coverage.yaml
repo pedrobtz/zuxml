@@ -21,6 +21,6 @@ jobs:
     # repository write token, and a tag is mutable: whoever can move v1 can
     # change what runs here. The deploy action in pkgdown.yaml is pinned for
     # the same reason. Update deliberately, with the tag it corresponds to.
-    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@72ecdaf3536ed6b5984ed12815e168ee16ab8aa4 # v1.46.1
+    uses: pedrobtz/r-actions/.github/workflows/coverage.yml@9eb3e7a9ba03dfcccd1d4cdb0dcc2519221d3825 # v1.58.0
     permissions:
       contents: write

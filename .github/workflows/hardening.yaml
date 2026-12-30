@@ -41,6 +41,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: strict warnings
     steps:
       - uses: actions/checkout@v7
@@ -62,6 +63,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     name: no stdio (${{ matrix.os }})
     steps:
       - uses: actions/checkout@v7
@@ -80,6 +82,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: ASan + UBSan + LSan
     steps:
       - uses: actions/checkout@v7
@@ -92,6 +95,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: guards are load-bearing
     steps:
       - uses: actions/checkout@v7
@@ -102,6 +106,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: downstream C API
     steps:
       - uses: actions/checkout@v7
@@ -113,6 +118,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: W3C XML conformance
     steps:
       - uses: actions/checkout@v7
@@ -135,6 +141,7 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: tests perform no I/O of their own
     steps:
       - uses: actions/checkout@v7
@@ -150,6 +157,8 @@ jobs:
     needs: changes
     if: ${{ !cancelled() && needs.changes.result != 'skipped' && needs.changes.outputs.docs-only != 'true' }}
     runs-on: ubuntu-latest
+    # 60 s a target on a pull request; 1800 s for each of three on the schedule.
+    timeout-minutes: ${{ github.event_name == 'schedule' && 120 || 20 }}
     name: fuzz
     steps:
       - uses: actions/checkout@v7

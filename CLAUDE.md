@@ -238,11 +238,15 @@ One trap when running them by hand:
 * `native-checks.yaml` calls r-actions' `vendor`, `sanitizers`, `valgrind`,
   `lto`, `gctorture`, `rchk` and `cran-special` workflows: the instrumented
   runs through R, and the only place the R-facing sources are instrumented.
+  A pull request runs UBSan and gctorture's wide quick step under a 10-minute
+  budget; valgrind, the ASan containers, cran-special and gctorture at step
+  100 run weekly and on dispatch, with one `gctorture` issue while the
+  schedule is red.
 * `cran-release.yaml` calls `cran-release.yml`, pinned to a commit
-  (`v1.52.0`), on a push that changes `CRAN-SUBMISSION`: it tags the
+  (`v1.58.0`), on a push that changes `CRAN-SUBMISSION`: it tags the
   submitted commit, writes the GitHub release and opens the `.9000` bump.
   `CRAN-SUBMISSION` is committed, never git-ignored (#102).
-* `coverage.yaml` calls `coverage.yml`, pinned to a commit (`v1.46.1`);
+* `coverage.yaml` calls `coverage.yml`, pinned to a commit (`v1.58.0`);
   `pkgdown.yaml` builds the site, and on `develop` only proves the articles
   knit.
 
