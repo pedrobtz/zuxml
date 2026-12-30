@@ -305,7 +305,7 @@ reports the policy actually compiled into your build:
 ``` r
 
 zuxml_info()
-#> zuxml 0.1.1
+#> zuxml 0.1.1.9000
 #> Expat:             expat_2.11.0
 #> Namespaces:        yes
 #> DTD:               disabled
