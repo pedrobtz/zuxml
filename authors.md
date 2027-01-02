@@ -45,13 +45,13 @@
 Source:
 [`DESCRIPTION`](https://github.com/pedrobtz/zuxml/blob/main/DESCRIPTION)
 
-Baltazar P (2026). *zuxml: Small XML Parser and Document Tree*. R
+Baltazar P (2027). *zuxml: Small XML Parser and Document Tree*. R
 package version 0.1.1.9000, <https://github.com/pedrobtz/zuxml>.
 
     @Manual{,
       title = {zuxml: Small XML Parser and Document Tree},
       author = {Pedro Baltazar},
-      year = {2026},
+      year = {2027},
       note = {R package version 0.1.1.9000},
       url = {https://github.com/pedrobtz/zuxml},
     }
